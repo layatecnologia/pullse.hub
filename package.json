@@ -1,0 +1,13 @@
+{
+  "name": "unlimit-hub-flutter",
+  "version": "1.0.0",
+  "scripts": {
+    "apk": "flutter build apk --release",
+    "apk-split": "flutter build apk --split-per-abi --release",
+    "run-android": "flutter run",
+    "clean": "flutter clean",
+    "get": "flutter pub get",
+    "build-runner": "flutter pub run build_runner build --delete-conflicting-outputs",
+    "adb-reverse": "adb reverse tcp:5296 tcp:5296"
+  }
+}

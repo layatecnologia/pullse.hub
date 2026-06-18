@@ -1,0 +1,71 @@
+name: unlimit_hub_flutter
+description: Unlimit Hub — BLE biometric monitoring, Android + iOS
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: '>=3.19.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # BLE
+  flutter_blue_plus: ^1.35.5
+  permission_handler: ^11.3.1
+
+  # State management
+  flutter_riverpod: ^2.5.1
+  riverpod: ^2.5.1
+  riverpod_annotation: ^2.3.5
+
+  # DI
+  get_it: ^7.7.0
+  injectable: ^2.4.2
+
+  # Local DB (Room equivalent)
+  drift: ^2.18.0
+  sqlite3_flutter_libs: ^0.5.24
+  path_provider: ^2.1.3
+  path: ^1.9.0
+
+  # HTTP
+  dio: ^5.7.0
+
+  # Immutable models
+  freezed_annotation: ^2.4.4
+  json_annotation: ^4.9.0
+
+  # Logging
+  logger: ^2.4.0
+
+  # Utils
+  collection: ^1.18.0
+
+  # Foreground Service (BLE em background)
+  flutter_foreground_task: ^8.12.1
+
+  # Shared Preferences (settings persistence)
+  shared_preferences: ^2.3.3
+
+  # Date formatting
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  build_runner: ^2.4.12
+  freezed: ^2.5.7
+  injectable_generator: ^2.4.3
+  drift_dev: ^2.18.0
+  riverpod_generator: ^2.4.3
+  json_serializable: ^6.8.0
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/devices.json
+    - assets/students.json
