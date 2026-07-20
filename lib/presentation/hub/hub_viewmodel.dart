@@ -7,6 +7,7 @@ import 'package:unlimit_hub_flutter/ble/buffer/reading_buffer.dart';
 import 'package:unlimit_hub_flutter/data/providers.dart';
 import 'package:unlimit_hub_flutter/data/remote/api_client.dart';
 import 'package:unlimit_hub_flutter/domain/model/atleta_perfil.dart';
+import 'package:unlimit_hub_flutter/domain/model/dispositivo.dart';
 import 'package:unlimit_hub_flutter/domain/model/device_event.dart';
 import 'package:unlimit_hub_flutter/domain/model/device_state.dart';
 import 'package:unlimit_hub_flutter/domain/model/hrv_reading.dart';
@@ -85,6 +86,8 @@ class DeviceMetrics {
 
   DeviceMetrics copyWith({
     DeviceState? state,
+    int? idAluno,
+    int? fcMax,
     int? bpm,
     int? battery,
     int? spo2,
@@ -104,7 +107,7 @@ class DeviceMetrics {
         name:         name,
         state:        state        ?? this.state,
         isNus:        isNus,
-        idAluno:      idAluno,
+        idAluno:      idAluno      ?? this.idAluno,
         bpm:          bpm          ?? this.bpm,
         battery:      battery      ?? this.battery,
         spo2:         spo2         ?? this.spo2,
@@ -116,7 +119,7 @@ class DeviceMetrics {
         lastBpmAt:    lastBpmAt    ?? this.lastBpmAt,
         readingRate:  readingRate  ?? this.readingRate,
         kcalSessao:   kcalSessao   ?? this.kcalSessao,
-        fcMax:        fcMax,
+        fcMax:        fcMax        ?? this.fcMax,
         pctFcMax:     pctFcMax     ?? this.pctFcMax,
         bpmMaxSessao: bpmMaxSessao ?? this.bpmMaxSessao,
       );
@@ -139,6 +142,16 @@ class DeviceMetrics {
 
   bool get hasAlert =>
       bpmAlert || batteryAlert || spo2Alert || offlineAlert || lowRateAlert;
+}
+
+/// Encontra as métricas ao vivo (sessão BLE) do device com esse mac —
+/// usado para cruzar o roster de uma aula (aula_aluno, por numeração de
+/// pulseira) com a sessão de fato conectada no hub.
+DeviceMetrics? deviceMetricsPorMac(List<DeviceMetrics> list, String mac) {
+  for (final d in list) {
+    if (d.mac == mac) return d;
+  }
+  return null;
 }
 
 /// Estado global do HubViewModel.
@@ -248,7 +261,70 @@ class HubViewModel extends Notifier<HubState> {
     final hub = ref.read(hubManagerProvider);
     _listenHub(hub);
     ref.onDispose(_dispose);
+    _autoConnectDispositivos();
     return const HubState();
+  }
+
+  /// Conecta automaticamente todas as pulseiras cadastradas na unidade, sem
+  /// precisar passar pela tela Conectar nem vincular a um aluno — só pra
+  /// aparecerem "ativas" com bateria de verdade no grid da tela inicial
+  /// assim que forem ligadas (antes disso, o app não sabe que existem e
+  /// não tenta conectar em nada sozinho).
+  ///
+  /// [addDevice] aceita idAluno/idSessao/atletaPerfil como opcionais — aqui
+  /// eles ficam de fora de propósito: o vínculo com um aluno (e a "sessão"
+  /// de fato) continua acontecendo só na tela Conectar ou ao montar uma
+  /// aula, sem duplicar conexão (HubManager.connectByMac já ignora um mac
+  /// que já está gerenciado).
+  ///
+  /// Atenção: conectar aqui já liga o streaming completo do adapter (BPM
+  /// a cada ~1s, não só bateria) — a SDK não tem um modo "só bateria".
+  /// Pulseiras ligadas o dia inteiro sem estarem numa aula vão continuar
+  /// transmitindo e gastando bateria normalmente enquanto dentro do
+  /// alcance do tablet.
+  Future<void> _autoConnectDispositivos() async {
+    List<Dispositivo> dispositivos;
+    try {
+      dispositivos = await ref.read(dispositivosProvider.future);
+    } catch (e) {
+      _log.w('autoConnectDispositivos: falha ao buscar lista da API: $e');
+      return;
+    }
+
+    // Dispara as conexões em paralelo (cada addDevice/connect é independente
+    // por mac), escalonando só o INÍCIO de cada uma — conectar todas no
+    // mesmíssimo instante sobrecarrega o rádio BLE do Android: cada
+    // connect() dispara um registerApp() próprio no BluetoothGatt nativo, e
+    // vários registerApp()/connect() quase simultâneos fazem alguns
+    // devices estourarem GATT_CONNECTION_TIMEOUT(147) já na 1ª tentativa
+    // (confirmado em log real 2026-07-17 — mesmo depois de já termos
+    // removido o scan de 10s do _doConnect, que era a fatia maior do
+    // atraso). O backoff (_scheduleReconnect) já recupera isso sozinho em
+    // ~2s, então o efeito é só mais 1 retry por device, não uma falha
+    // permanente — mas dar mais espaço (1500ms) entre o INÍCIO de cada
+    // connect() reduz quantos desses timeouts de 1ª tentativa acontecem,
+    // sem voltar a ser sequencial (que levava 10s+ por device antes da
+    // remoção do scan).
+    final futures = <Future<void>>[];
+    var atraso = Duration.zero;
+    for (final d in dispositivos) {
+      if (_managedMacs.contains(d.mac)) continue;
+      final delay = atraso;
+      atraso += const Duration(milliseconds: 1500);
+      futures.add(Future.delayed(delay, () => _autoConnectUm(d)));
+    }
+    await Future.wait(futures);
+  }
+
+  Future<void> _autoConnectUm(Dispositivo d) async {
+    if (_managedMacs.contains(d.mac)) return;
+    try {
+      await addDevice(d.mac, d.label, isNus: d.isNus);
+    } catch (e) {
+      // Fora de alcance, limite de devices atingido, etc — não trava as
+      // demais pulseiras da lista, só não aparece até uma nova tentativa.
+      _log.w('autoConnectDispositivos ${d.mac}: $e');
+    }
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────
@@ -490,14 +566,35 @@ class HubViewModel extends Notifier<HubState> {
     int? idAluno,
     AtletaPerfil? atletaPerfil,
   }) async {
-    // Registrar idAluno e perfil antes de conectar, para que _listenHub
-    // possa injetá-los no DeviceMetrics quando o statusStream disparar.
+    // Já gerenciado (ex: auto-conectado sem aluno pelo
+    // _autoConnectDispositivos) — connectByMac vai só no-op (nenhum evento
+    // novo chega via statusStream), então o vínculo de aluno/sessão
+    // precisa ser aplicado aqui na mão, tanto no estado quanto no buffer
+    // já em andamento (senão o aluno nunca aparece e as leituras
+    // continuam sendo salvas com idSessao antigo/nulo).
+    final jaGerenciado = _managedMacs.contains(mac);
+
     if (idAluno      != null) _alunoIds[mac]     = idAluno;
     if (atletaPerfil != null) {
       _atletaPerfis[mac] = atletaPerfil;
       _fcMaxMap[mac]     = (220 - atletaPerfil.idade).clamp(140, 220);
     }
     _managedMacs.add(mac);
+
+    if (jaGerenciado) {
+      if (idSessao != null) {
+        _sessaoIds[mac] = idSessao;
+        _buffers[mac]?.updateIdSessao(idSessao);
+      }
+      final existing = state.devices[mac];
+      if (existing != null) {
+        state = state.copyWith(devices: {
+          ...state.devices,
+          mac: existing.copyWith(idAluno: _alunoIds[mac], fcMax: _fcMaxMap[mac]),
+        });
+      }
+      return;
+    }
 
     final hub = ref.read(hubManagerProvider);
     try {

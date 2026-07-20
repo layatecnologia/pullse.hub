@@ -139,32 +139,25 @@ class StandardHrmAdapter implements DeviceProtocol {
     _setState(DeviceState.connecting);
     _log.i('[$mac] iniciando conexão BLE');
 
-    try {
-      // Scan por MAC específico — necessário para H59 também (ver CLAUDE.md)
-      final scanResults = await FlutterBluePlus.onScanResults
-          .timeout(const Duration(seconds: 10))
-          .firstWhere(
-            (results) => results.any(
-              (r) => r.device.remoteId.str.toUpperCase() == mac.toUpperCase(),
-            ),
-          )
-          .timeout(const Duration(seconds: 10));
-
-      final scanResult = scanResults.firstWhere(
-        (r) => r.device.remoteId.str.toUpperCase() == mac.toUpperCase(),
-      );
-      _device = scanResult.device;
-
-      if (!FlutterBluePlus.isScanningNow) {
-        await FlutterBluePlus.startScan(
-          withRemoteIds: [mac],
-          timeout: const Duration(seconds: 10),
-        );
-      }
-    } catch (e) {
-      _log.w('[$mac] scan falhou: $e — tentando conectar direto por MAC');
-      _device = BluetoothDevice.fromId(mac);
-    }
+    // Conecta direto por MAC, sem scan prévio.
+    //
+    // Auditoria 2026-07-17 (log de conexão real do usuário): o scan amplo
+    // de 10s abaixo SEMPRE estourava o timeout ("No stream event") e
+    // SEMPRE caía no fallback "conectar direto por MAC" — nunca uma vez
+    // encontrou o device via onScanResults neste hardware/versão do
+    // Android. Isso custava ~10s fixos por TENTATIVA (inclusive em cada
+    // retry do backoff — ver _scheduleReconnect), multiplicado pelo número
+    // de pulseiras conectando ao mesmo tempo (ver
+    // HubViewModel._autoConnectDispositivos): a causa principal do "quase
+    // um minuto pra conectar" reportado, e parte da causa dos
+    // GATT_CONNECTION_TIMEOUT(147)/ANDROID_SPECIFIC_ERROR(133) (scans
+    // repetidos e conexões concorrentes disputando o rádio BLE).
+    //
+    // Diferente do H59 (NusDeviceAdapter), que precisa de scanTheDevice(mac)
+    // por exigência da SDK (ver checklist BLE do CLAUDE.md) — H1/HW9 são
+    // GATT padrão e BluetoothDevice.fromId(mac) basta pra conectar direto,
+    // exatamente como o fallback já vinha fazendo 100% das vezes.
+    _device = BluetoothDevice.fromId(mac);
 
     try {
       await _device!.connect(

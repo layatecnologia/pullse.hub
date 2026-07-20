@@ -3,23 +3,29 @@
 class Aluno {
   final int     id;
   final String  nome;
-  final String? codigo;
+  final String? cpf;
+  final String? email;
 
   // Perfil biométrico — usado para cálculo de calorias (fórmula Keytel 2005)
-  final double? pesoKg;   // kg
-  final int?    idade;    // anos
-  final String? sexo;     // "M" ou "F"
+  final double? pesoKg;    // kg
+  final int?    alturaCm;  // cm
+  final int?    idade;     // anos
+  final String? sexo;      // "M" ou "F"
+  final String? foto;      // URL/caminho — null usa iniciais como fallback
 
   const Aluno({
     required this.id,
     required this.nome,
-    this.codigo,
+    this.cpf,
+    this.email,
     this.pesoKg,
+    this.alturaCm,
     this.idade,
     this.sexo,
+    this.foto,
   });
 
-  String get label => codigo != null ? '$codigo — $nome' : nome;
+  String get label => nome;
 
   /// True se o perfil está completo o suficiente para calcular calorias.
   bool get temPerfil =>
@@ -28,11 +34,14 @@ class Aluno {
       sexo   != null && (sexo == 'M' || sexo == 'F');
 
   factory Aluno.fromJson(Map<String, dynamic> j) => Aluno(
-        id:     j['id']       as int,
-        nome:   j['nome']     as String,
-        codigo: j['codigo']   as String?,
-        pesoKg: (j['peso_kg'] as num?)?.toDouble(),
-        idade:  j['idade']    as int?,
-        sexo:   j['sexo']     as String?,
+        id:       j['id']         as int,
+        nome:     j['nome']       as String,
+        cpf:      j['cpf']        as String?,
+        email:    j['email']      as String?,
+        pesoKg:   (j['peso_kg']   as num?)?.toDouble(),
+        alturaCm: (j['altura_cm'] as num?)?.toInt(),
+        idade:    j['idade']      as int?,
+        sexo:     j['sexo']       as String?,
+        foto:     j['foto']       as String?,
       );
 }

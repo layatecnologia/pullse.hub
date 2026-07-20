@@ -5,7 +5,6 @@ class SessaoResumo {
   final DateTime dtInicio;
 
   final String   alunoNome;
-  final String?  alunoCodigo;
 
   final String   dispositivoModelo;
   final String   dispositivoMac;
@@ -22,7 +21,6 @@ class SessaoResumo {
     required this.ativo,
     required this.dtInicio,
     required this.alunoNome,
-    this.alunoCodigo,
     required this.dispositivoModelo,
     required this.dispositivoMac,
     required this.dispositivoProtocolo,
@@ -47,7 +45,7 @@ class SessaoResumo {
     return '${d.inHours}h${(m % 60).toString().padLeft(2, '0')}min';
   }
 
-  String get label => alunoCodigo != null ? '$alunoCodigo — $alunoNome' : alunoNome;
+  String get label => alunoNome;
 
   factory SessaoResumo.fromJson(Map<String, dynamic> j) => SessaoResumo(
         id:                    j['id']                   as int,
@@ -55,7 +53,6 @@ class SessaoResumo {
         ativo:                 j['ativo'] == true || j['ativo'] == 1,
         dtInicio:              DateTime.parse(j['dtInicio'] as String),
         alunoNome:             j['alunoNome']            as String,
-        alunoCodigo:           j['alunoCodigo']          as String?,
         dispositivoModelo:     j['dispositivoModelo']    as String,
         dispositivoMac:        j['dispositivoMac']       as String,
         dispositivoProtocolo:  j['dispositivoProtocolo'] as String,

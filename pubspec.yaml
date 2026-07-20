@@ -69,3 +69,35 @@ flutter:
   assets:
     - assets/devices.json
     - assets/students.json
+    - assets/images/
+
+  # Poppins Bold/ExtraBold — usada na numeração do pódio (1°/2°/3°) da
+  # gamificação, pra bater com o print de referência (pedido do usuário
+  # 2026-07-17). Arquivos enviados pelo usuário, extraídos de Poppins.zip
+  # (Google Fonts) — sem acesso à internet neste ambiente pra baixar direto.
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Poppins-ExtraBold.ttf
+          weight: 800
+    # Montserrat Medium/Bold — pedida pro header do Painel no lugar da
+    # Gotham (fonte comercial licenciada, sem acesso pra baixar) — pedido
+    # do usuário 2026-07-17. Arquivos extraídos de Montserrat,Poppins.zip
+    # (Google Fonts).
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/Montserrat-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Montserrat-Bold.ttf
+          weight: 700
+    # Outfit Bold/SemiBold — spec do Figma pra listagem de ranking (posições
+    # 4-16) e pros cards de aluno no Painel, conforme os paineis de
+    # inspeção anexados pelo usuário 2026-07-17.
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Outfit-Bold.ttf
+          weight: 700

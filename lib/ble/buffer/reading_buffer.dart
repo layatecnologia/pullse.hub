@@ -30,7 +30,13 @@ import 'package:unlimit_hub_flutter/domain/model/reading.dart';
 class ReadingBuffer {
   final String mac;
   final String hubId;
-  final int?   idSessao;
+
+  /// Não é `final`: um device pode ser auto-conectado sem sessão (ver
+  /// HubViewModel._autoConnectDispositivos) e só ganhar uma de fato depois,
+  /// ao ser vinculado a um aluno pela tela Conectar — [updateIdSessao]
+  /// atualiza esse valor sem precisar recriar o buffer (perderia a janela
+  /// de leituras já acumulada).
+  int?   idSessao;
   final Duration flushInterval;
 
   ReadingBuffer({
@@ -115,6 +121,12 @@ class ReadingBuffer {
   /// Chamado pelo HubViewModel ao receber um [HrvReading] deste device.
   void updateHrv(int rmssd) {
     _lastHrv = rmssd;
+  }
+
+  /// Atualiza a sessão associada a este buffer — ver o comentário no campo
+  /// [idSessao]. Some com o próximo flush usar o novo valor.
+  void updateIdSessao(int idSessao) {
+    this.idSessao = idSessao;
   }
 
   // ── Private ────────────────────────────────────────────────────────────────

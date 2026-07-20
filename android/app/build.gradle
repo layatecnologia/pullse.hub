@@ -10,12 +10,18 @@ android {
     ndkVersion flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        // 1.8 → 11: o javac do JDK usado pelo AGP 8.2.2 já trata "8" como
+        // obsoleto ("source/target value 8 is obsolete"), gerando os
+        // warnings no build. 11 é o mínimo recomendado pelo próprio
+        // template padrão do Flutter para AGP 8.x — sem impacto no app
+        // (minSdk 26 já suporta as APIs de linguagem Java 11 via
+        // desugaring do AGP).
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
     }
 
     kotlinOptions {
-        jvmTarget = "1.8"
+        jvmTarget = "11"
     }
 
     defaultConfig {

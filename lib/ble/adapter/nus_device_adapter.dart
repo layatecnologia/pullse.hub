@@ -150,16 +150,40 @@ class NusDeviceAdapter implements DeviceProtocol {
     _setState(DeviceState.connecting);
     _log.i('[$mac] conectando via NUS');
 
-    // H59 requer scanTheDevice por MAC — nunca filtrar por nome
-    _device = BluetoothDevice.fromId(mac);
-
+    // H59 requer scanTheDevice por MAC — nunca filtrar por nome (ver CLAUDE.md).
+    //
+    // IMPORTANTE (corrigido 2026-07-01): o código anterior nunca esperava
+    // por um resultado de scan — chamava `_device!.connect()` logo depois de
+    // *iniciar* o scan (fire-and-forget), sem checar se o device foi
+    // realmente encontrado. Também evitamos o filtro nativo `withRemoteIds`:
+    // ele raramente retorna resultado em hardware Android real — mesmo
+    // problema já enfrentado e contornado em pullse.setup/scan_screen.dart,
+    // que faz scan amplo (sem filtro) e compara o MAC manualmente nos
+    // resultados. Replicamos essa mesma abordagem aqui.
     try {
       if (!FlutterBluePlus.isScanningNow) {
-        await FlutterBluePlus.startScan(
-          withRemoteIds: [mac],
-          timeout: const Duration(seconds: 15),
-        );
+        await FlutterBluePlus.startScan(timeout: const Duration(seconds: 15));
       }
+
+      final results = await FlutterBluePlus.onScanResults
+          .timeout(const Duration(seconds: 15))
+          .firstWhere(
+            (results) => results.any(
+              (r) => r.device.remoteId.str.toUpperCase() == mac.toUpperCase(),
+            ),
+          );
+
+      _device = results
+          .firstWhere(
+            (r) => r.device.remoteId.str.toUpperCase() == mac.toUpperCase(),
+          )
+          .device;
+    } catch (e) {
+      _log.w('[$mac] scan não encontrou o device: $e — tentando conectar direto por MAC (fallback)');
+      _device = BluetoothDevice.fromId(mac);
+    }
+
+    try {
       await _device!.connect(
         autoConnect: false,
         timeout: const Duration(seconds: 15),
