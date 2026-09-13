@@ -119,6 +119,7 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
   final _emailCtrl = TextEditingController();
   final _alturaCtrl = TextEditingController();
   final _pesoCtrl = TextEditingController();
+  final _idadeCtrl = TextEditingController();
   final _cpfFocus = FocusNode();
 
   Timer? _cpfDebounce;
@@ -126,8 +127,16 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
   bool _salvando = false;
   String? _erro;
 
+  // Todos os campos são obrigatórios — em especial Idade, sem a qual a
+  // gamificação por zonas nunca calcula %FCmáx e fica travada em 0 pontos
+  // pra sempre (ver 034_alter_aluno_add_idade.sql).
   bool _cpfInvalido = false;
   bool _nomeInvalido = false;
+  bool _emailInvalido = false;
+  bool _sexoInvalido = false;
+  bool _alturaInvalido = false;
+  bool _pesoInvalido = false;
+  bool _idadeInvalido = false;
 
   // != null quando o CPF já está cadastrado — o Concluir atualiza em vez
   // de criar, e o cabeçalho troca "CRIAR" por "EDITAR".
@@ -149,6 +158,7 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
     _emailCtrl.dispose();
     _alturaCtrl.dispose();
     _pesoCtrl.dispose();
+    _idadeCtrl.dispose();
     _cpfFocus.dispose();
     super.dispose();
   }
@@ -185,6 +195,7 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
           _emailCtrl.text = aluno.email ?? '';
           _alturaCtrl.text = aluno.alturaCm?.toString() ?? '';
           _pesoCtrl.text = aluno.pesoKg != null ? _formatPeso(aluno.pesoKg!) : '';
+          _idadeCtrl.text = aluno.idade?.toString() ?? '';
           _sexo = aluno.sexo;
         }
       });
@@ -196,31 +207,55 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
   Future<void> _concluir() async {
     final cpf = _somenteDigitos(_cpfCtrl.text);
     final nome = _nomeCtrl.text.trim();
+    final email = _emailCtrl.text.trim();
+    final pesoTexto = _pesoCtrl.text.trim().replaceAll(',', '.');
+    final alturaCm = int.tryParse(_alturaCtrl.text.trim());
+    final pesoKg = double.tryParse(pesoTexto);
+    final idade = int.tryParse(_idadeCtrl.text.trim());
 
+    // Todos os campos são obrigatórios (ver comentário nos flags acima) —
+    // sem mensagem de texto, só a borda do campo em vermelho, mesmo
+    // tratamento visual já usado pra CPF/Nome.
     final cpfInvalido = cpf.isEmpty || !_cpfValido(cpf);
-    if (cpfInvalido || nome.isEmpty) {
+    final emailInvalido = email.isEmpty;
+    final sexoInvalido = _sexo == null;
+    final alturaInvalido = alturaCm == null || alturaCm <= 0;
+    final pesoInvalido = pesoKg == null || pesoKg <= 0;
+    final idadeInvalido = idade == null || idade <= 0;
+    if (cpfInvalido || nome.isEmpty || emailInvalido || sexoInvalido ||
+        alturaInvalido || pesoInvalido || idadeInvalido) {
       setState(() {
         _cpfInvalido = cpfInvalido;
         _nomeInvalido = nome.isEmpty;
+        _emailInvalido = emailInvalido;
+        _sexoInvalido = sexoInvalido;
+        _alturaInvalido = alturaInvalido;
+        _pesoInvalido = pesoInvalido;
+        _idadeInvalido = idadeInvalido;
       });
       return;
     }
     setState(() {
       _cpfInvalido = false;
       _nomeInvalido = false;
+      _emailInvalido = false;
+      _sexoInvalido = false;
+      _alturaInvalido = false;
+      _pesoInvalido = false;
+      _idadeInvalido = false;
       _salvando = true;
       _erro = null;
     });
 
     try {
-      final pesoTexto = _pesoCtrl.text.trim().replaceAll(',', '.');
       await ref.read(apiClientProvider).salvarAluno(
             cpf: cpf,
             nome: nome,
-            email: _emailCtrl.text.trim().isEmpty ? null : _emailCtrl.text.trim(),
-            sexo: _sexo,
-            alturaCm: int.tryParse(_alturaCtrl.text.trim()),
-            pesoKg: double.tryParse(pesoTexto),
+            email: email,
+            sexo: _sexo!,
+            alturaCm: alturaCm!,
+            pesoKg: pesoKg!,
+            idade: idade!,
           );
       ref.invalidate(alunosProvider);
       if (mounted) Navigator.of(context).pop(true);
@@ -302,6 +337,10 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
                       child: _labeled('Email', _textField(
                         controller: _emailCtrl,
                         hintText: 'email@email.com',
+                        invalido: _emailInvalido,
+                        onChanged: (_) {
+                          if (_emailInvalido) setState(() => _emailInvalido = false);
+                        },
                       )),
                     ),
                     const SizedBox(width: 16),
@@ -309,7 +348,7 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
                       child: _labeled('Sexo', DropdownButtonFormField<String>(
                         value: _sexo,
                         isExpanded: true,
-                        decoration: _fieldDecoration(),
+                        decoration: _fieldDecoration(invalido: _sexoInvalido),
                         dropdownColor: PullsePalette.card,
                         icon: const Icon(Icons.keyboard_arrow_down_rounded, color: PullsePalette.textMuted),
                         hint: const Text('Selecione', style: TextStyle(color: PullsePalette.textMuted, fontSize: 13)),
@@ -323,7 +362,10 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
                             child: Text('Feminino', style: TextStyle(color: PullsePalette.text, fontSize: 14)),
                           ),
                         ],
-                        onChanged: (v) => setState(() => _sexo = v),
+                        onChanged: (v) => setState(() {
+                          _sexo = v;
+                          _sexoInvalido = false;
+                        }),
                       )),
                     ),
                   ],
@@ -338,6 +380,10 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
                         keyboardType: TextInputType.number,
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         hintText: '00',
+                        invalido: _alturaInvalido,
+                        onChanged: (_) {
+                          if (_alturaInvalido) setState(() => _alturaInvalido = false);
+                        },
                       )),
                     ),
                     const SizedBox(width: 16),
@@ -347,6 +393,23 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
                         keyboardType: const TextInputType.numberWithOptions(decimal: false, signed: false),
                         inputFormatters: [_PesoInputFormatter()],
                         hintText: '0,00',
+                        invalido: _pesoInvalido,
+                        onChanged: (_) {
+                          if (_pesoInvalido) setState(() => _pesoInvalido = false);
+                        },
+                      )),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _labeled('Idade', _textField(
+                        controller: _idadeCtrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        hintText: '00',
+                        invalido: _idadeInvalido,
+                        onChanged: (_) {
+                          if (_idadeInvalido) setState(() => _idadeInvalido = false);
+                        },
                       )),
                     ),
                   ],

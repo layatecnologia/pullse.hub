@@ -248,6 +248,7 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
   final _emailCtrl  = TextEditingController();
   final _alturaCtrl = TextEditingController();
   final _pesoCtrl   = TextEditingController();
+  final _idadeCtrl  = TextEditingController();
   final _cpfFocus   = FocusNode();
   // Debounce da verificação de CPF "ao digitar" — evita 1 request por
   // tecla; dispara ~500ms após a última tecla, além do trigger já
@@ -258,11 +259,19 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
   bool _inserindoAluno = false;
   String? _erroAluno;
 
-  // Validação de campo obrigatório (CPF/Nome/Professor): sem mensagem de
-  // texto — só a borda do campo em vermelho (ver `_fieldDecoration`).
+  // Validação de campo obrigatório: sem mensagem de texto — só a borda do
+  // campo em vermelho (ver `_fieldDecoration`). Todos os campos do aluno
+  // são obrigatórios — em especial Idade, sem a qual a gamificação por
+  // zonas nunca calcula %FCmáx e fica travada em 0 pontos pra sempre (ver
+  // 034_alter_aluno_add_idade.sql).
   bool _cpfInvalido = false;
   bool _nomeInvalido = false;
   bool _professorInvalido = false;
+  bool _emailInvalido = false;
+  bool _sexoInvalido = false;
+  bool _alturaInvalido = false;
+  bool _pesoInvalido = false;
+  bool _idadeInvalido = false;
 
   List<ParticipanteAula> _participantes = [];
   bool _carregandoParticipantes = false;
@@ -315,6 +324,7 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
     _emailCtrl.dispose();
     _alturaCtrl.dispose();
     _pesoCtrl.dispose();
+    _idadeCtrl.dispose();
     _cpfFocus.dispose();
     super.dispose();
   }
@@ -353,6 +363,7 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
         _emailCtrl.text  = aluno.email ?? '';
         _alturaCtrl.text = aluno.alturaCm?.toString() ?? '';
         _pesoCtrl.text   = aluno.pesoKg != null ? _formatPeso(aluno.pesoKg!) : '';
+        _idadeCtrl.text  = aluno.idade?.toString() ?? '';
         _sexo            = aluno.sexo;
       });
     } catch (_) {
@@ -391,6 +402,7 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
         _emailCtrl.text  = aluno.email ?? '';
         _alturaCtrl.text = aluno.alturaCm?.toString() ?? '';
         _pesoCtrl.text   = aluno.pesoKg != null ? _formatPeso(aluno.pesoKg!) : '';
+        _idadeCtrl.text  = aluno.idade?.toString() ?? '';
         _sexo            = aluno.sexo;
         _pulseira        = dispositivoPorCodigo(dispositivos, p.numeracaoPulseira);
       });
@@ -426,19 +438,37 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
     // Só dígitos vão pra API — a pontuação da máscara é só visual.
     final cpf  = _somenteDigitos(_cpfCtrl.text);
     final nome = _nomeCtrl.text.trim();
+    final email = _emailCtrl.text.trim();
     final professorTexto = _capitalizarNome((_professorFieldCtrl?.text ?? '').trim());
+    final pesoTexto = _pesoCtrl.text.trim().replaceAll(',', '.');
+    final alturaCm = int.tryParse(_alturaCtrl.text.trim());
+    final pesoKg = double.tryParse(pesoTexto);
+    final idade = int.tryParse(_idadeCtrl.text.trim());
 
     // Sem mensagem de texto — só a borda do campo em vermelho indica qual
     // campo obrigatório falta preencher (ver `_fieldDecoration`). CPF
     // também é rejeitado se os dígitos verificadores não baterem — mesmo
     // tratamento visual de "obrigatório não preenchido", já que nos dois
-    // casos o valor não pode ser enviado à API.
+    // casos o valor não pode ser enviado à API. Todos os campos do aluno
+    // são obrigatórios — em especial Idade, sem a qual a gamificação por
+    // zonas nunca calcula %FCmáx (ver 034_alter_aluno_add_idade.sql).
     final cpfInvalido = cpf.isEmpty || !_cpfValido(cpf);
-    if (cpfInvalido || nome.isEmpty || professorTexto.isEmpty) {
+    final emailInvalido = email.isEmpty;
+    final sexoInvalido = _sexo == null;
+    final alturaInvalido = alturaCm == null || alturaCm <= 0;
+    final pesoInvalido = pesoKg == null || pesoKg <= 0;
+    final idadeInvalido = idade == null || idade <= 0;
+    if (cpfInvalido || nome.isEmpty || professorTexto.isEmpty ||
+        emailInvalido || sexoInvalido || alturaInvalido || pesoInvalido || idadeInvalido) {
       setState(() {
         _cpfInvalido = cpfInvalido;
         _nomeInvalido = nome.isEmpty;
         _professorInvalido = professorTexto.isEmpty;
+        _emailInvalido = emailInvalido;
+        _sexoInvalido = sexoInvalido;
+        _alturaInvalido = alturaInvalido;
+        _pesoInvalido = pesoInvalido;
+        _idadeInvalido = idadeInvalido;
       });
       return;
     }
@@ -446,6 +476,11 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
       _cpfInvalido = false;
       _nomeInvalido = false;
       _professorInvalido = false;
+      _emailInvalido = false;
+      _sexoInvalido = false;
+      _alturaInvalido = false;
+      _pesoInvalido = false;
+      _idadeInvalido = false;
     });
 
     setState(() { _inserindoAluno = true; _erroAluno = null; });
@@ -466,8 +501,6 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
       // digitado tudo em minúsculo/maiúsculo.
       _professorFieldCtrl?.text = professor.nome;
 
-      final pesoTexto = _pesoCtrl.text.trim().replaceAll(',', '.');
-
       // Uma chamada só: cria/atualiza a aula (idAula null na 1ª vez) e já
       // matricula o aluno com a pulseira selecionada.
       _idAula = await api.salvarAula(
@@ -480,10 +513,11 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
         idZona: _zona?.idZona,
         cpf: cpf,
         nome: nome,
-        email: _emailCtrl.text.trim().isEmpty ? null : _emailCtrl.text.trim(),
-        sexo: _sexo,
-        alturaCm: int.tryParse(_alturaCtrl.text.trim()),
-        pesoKg: double.tryParse(pesoTexto),
+        email: email,
+        sexo: _sexo!,
+        alturaCm: alturaCm!,
+        pesoKg: pesoKg!,
+        idade: idade!,
         idDispositivo: _pulseira?.id,
       );
 
@@ -563,6 +597,7 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
       _emailCtrl.clear();
       _alturaCtrl.clear();
       _pesoCtrl.clear();
+      _idadeCtrl.clear();
       _sexo = null;
       _pulseira = null;
       _idAlunoSelecionado = null;
@@ -1008,6 +1043,10 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
                     controller: _emailCtrl,
                     enabled: habilitado,
                     hintText: 'email@exemplo.com',
+                    invalido: _emailInvalido,
+                    onChanged: (_) {
+                      if (_emailInvalido) setState(() => _emailInvalido = false);
+                    },
                   )),
                 ),
               ],
@@ -1020,7 +1059,7 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
                   child: _labeled('Sexo', DropdownButtonFormField<String>(
                     value: _sexo,
                     isExpanded: true,
-                    decoration: _fieldDecoration(enabled: habilitado),
+                    decoration: _fieldDecoration(enabled: habilitado, invalido: _sexoInvalido),
                     dropdownColor: PullsePalette.card,
                     icon: const Icon(Icons.keyboard_arrow_down_rounded, color: PullsePalette.textMuted),
                     hint: const Text('Selecione', style: TextStyle(color: PullsePalette.textMuted, fontSize: 13)),
@@ -1048,7 +1087,10 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
                         ),
                       ),
                     ],
-                    onChanged: habilitado ? (v) => setState(() => _sexo = v) : null,
+                    onChanged: habilitado ? (v) => setState(() {
+                      _sexo = v;
+                      _sexoInvalido = false;
+                    }) : null,
                   )),
                 ),
                 const SizedBox(width: 16),
@@ -1059,6 +1101,10 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     hintText: '00',
+                    invalido: _alturaInvalido,
+                    onChanged: (_) {
+                      if (_alturaInvalido) setState(() => _alturaInvalido = false);
+                    },
                   )),
                 ),
                 const SizedBox(width: 16),
@@ -1075,6 +1121,24 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
                     keyboardType: const TextInputType.numberWithOptions(decimal: false, signed: false),
                     inputFormatters: [_PesoInputFormatter()],
                     hintText: '0,00',
+                    invalido: _pesoInvalido,
+                    onChanged: (_) {
+                      if (_pesoInvalido) setState(() => _pesoInvalido = false);
+                    },
+                  )),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _labeled('Idade', _textField(
+                    controller: _idadeCtrl,
+                    enabled: habilitado,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    hintText: '00',
+                    invalido: _idadeInvalido,
+                    onChanged: (_) {
+                      if (_idadeInvalido) setState(() => _idadeInvalido = false);
+                    },
                   )),
                 ),
               ],

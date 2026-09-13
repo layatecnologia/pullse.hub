@@ -198,10 +198,11 @@ class ApiClient {
   Future<int> salvarAluno({
     required String cpf,
     required String nome,
-    String? email,
-    String? sexo,
-    int? alturaCm,
-    double? pesoKg,
+    required String email,
+    required String sexo,
+    required int alturaCm,
+    required double pesoKg,
+    required int idade,
   }) async {
     final resp = await _dio.post<Map<String, dynamic>>(
       '/api/Aluno/Salvar',
@@ -212,6 +213,7 @@ class ApiClient {
         'sexo':     sexo,
         'alturaCm': alturaCm,
         'pesoKg':   pesoKg,
+        'idade':    idade,
       },
     );
     return (resp.data!['id'] as num).toInt();
@@ -270,10 +272,11 @@ class ApiClient {
     int? idZona,
     required String cpf,
     required String nome,
-    String? email,
-    String? sexo,
-    int? alturaCm,
-    double? pesoKg,
+    required String email,
+    required String sexo,
+    required int alturaCm,
+    required double pesoKg,
+    required int idade,
     int? idDispositivo,
   }) async {
     final resp = await _dio.post<Map<String, dynamic>>(
@@ -290,6 +293,7 @@ class ApiClient {
         'sexo':          sexo,
         'alturaCm':      alturaCm,
         'pesoKg':        pesoKg,
+        'idade':         idade,
         'idDispositivo': idDispositivo,
       },
     );

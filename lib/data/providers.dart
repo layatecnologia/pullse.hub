@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'local/app_database.dart';
@@ -17,11 +18,13 @@ final sharedPrefsProvider = FutureProvider<SharedPreferences>(
 
 /// URL base da API compilada no app (read-only).
 ///
-/// Ate 2026-07-20 apontava para 'http://localhost:5296' (uso local via
-/// `adb reverse`, nunca chegou a ser o servidor real) — corrigido para o
-/// dominio de producao (ver docs/k3s/manifest/pullse-stack.yaml, Ingress
-/// pullse.saudealius.com.br).
-const kApiBaseUrl = 'https://pullse.saudealius.com.br';
+/// Debug   → http://localhost:5296 (uso local via `adb reverse`)
+/// Release → https://pullse.saudealius.com.br (producao — ver
+/// docs/k3s/manifest/pullse-stack.yaml, Ingress pullse.saudealius.com.br)
+///
+/// Mesmo padrão do pullse.setup (ver lib/data/providers.dart de lá).
+const kApiBaseUrl =
+    kDebugMode ? 'http://localhost:5296' : 'https://pullse.saudealius.com.br';
 
 /// Chave estatica enviada no header X-Api-Key, exigido pelo
 /// ApiKeyMiddleware da API em qualquer ambiente != Development (ver
