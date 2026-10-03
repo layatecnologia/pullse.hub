@@ -161,6 +161,9 @@ class StandardHrmAdapter implements DeviceProtocol {
 
     try {
       await _device!.connect(
+        // TODO: trocar para License.commercial antes de lançar comercialmente
+        // (flutter_blue_plus 2.x exige licença paga para uso comercial).
+        license: License.nonprofit,
         autoConnect: false,
         timeout: const Duration(seconds: 15),
       );

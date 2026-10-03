@@ -849,6 +849,7 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
               child: TextField(
                 controller: controller,
                 focusNode: focusNode,
+                keyboardAppearance: Brightness.light,
                 onChanged: (_) {
                   if (_professorInvalido) setState(() => _professorInvalido = false);
                 },
@@ -1432,6 +1433,7 @@ class _NovaAulaScreenState extends ConsumerState<NovaAulaScreen> {
         enabled: enabled,
         focusNode: focusNode,
         keyboardType: keyboardType,
+        keyboardAppearance: Brightness.light,
         onChanged: onChanged,
         inputFormatters: inputFormatters,
         style: TextStyle(

@@ -8,7 +8,7 @@ part 'reading.g.dart';
 /// [id]        — identity local (Drift AUTO_INCREMENT, null antes do primeiro save)
 /// [chaveSync] — chave de dedup: {mac}_{timestampMs}, usada para UPSERT na API
 @freezed
-class Reading with _$Reading {
+abstract class Reading with _$Reading {
   const factory Reading({
     /// ID local gerado pelo Drift (AUTO_INCREMENT). Null antes de persistir.
     int? id,

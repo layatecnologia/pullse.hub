@@ -493,6 +493,7 @@ class _CadastrarAlunoDialogState extends ConsumerState<CadastrarAlunoDialog> {
       controller: controller,
       focusNode: focusNode,
       keyboardType: keyboardType,
+      keyboardAppearance: Brightness.light,
       onChanged: onChanged,
       inputFormatters: inputFormatters,
       style: const TextStyle(color: PullsePalette.text, fontSize: 14),

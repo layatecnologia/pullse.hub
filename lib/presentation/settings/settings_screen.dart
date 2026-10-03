@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unlimit_hub_flutter/data/providers.dart';
 import 'package:unlimit_hub_flutter/presentation/auth/login_screen.dart';
+import 'package:unlimit_hub_flutter/presentation/debug/ble_debug_screen.dart';
 import 'package:unlimit_hub_flutter/presentation/theme/app_theme.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -162,7 +163,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildLoginCard(),
           const SizedBox(height: 14),
           _buildServerCard(),
+          if (kDebugMode) ...[
+            const SizedBox(height: 14),
+            _buildBleDebugCard(),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildBleDebugCard() {
+    return _Section(
+      title: 'DEBUG BLE',
+      icon: Icons.bluetooth_searching_rounded,
+      subtitle: 'Mostra tudo que o scan BLE encontra (nome, UUIDs, dados do fabricante).',
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const BleDebugScreen()),
+          ),
+          icon: const Icon(Icons.bluetooth_searching_rounded, size: 18),
+          label: const Text('ABRIR SCAN DE DEBUG'),
+        ),
       ),
     );
   }

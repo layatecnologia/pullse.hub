@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'local/app_database.dart';
 import 'remote/api_client.dart';
@@ -23,8 +24,7 @@ final sharedPrefsProvider = FutureProvider<SharedPreferences>(
 /// docs/k3s/manifest/pullse-stack.yaml, Ingress pullse.saudealius.com.br)
 ///
 /// Mesmo padrão do pullse.setup (ver lib/data/providers.dart de lá).
-const kApiBaseUrl =
-    kDebugMode ? 'http://localhost:5296' : 'https://pullse.saudealius.com.br';
+const kApiBaseUrl = 'https://pullse.saudealius.com.br';
 
 /// Chave estatica enviada no header X-Api-Key, exigido pelo
 /// ApiKeyMiddleware da API em qualquer ambiente != Development (ver
